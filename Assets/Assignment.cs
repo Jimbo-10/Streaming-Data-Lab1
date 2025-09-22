@@ -155,7 +155,7 @@ static public class AssignmentPart1
 //  This will enable the needed UI/function calls for your to proceed with your assignment.
 static public class AssignmentConfiguration
 {
-    public const int PartOfAssignmentThatIsInDevelopment = 1;
+    public const int PartOfAssignmentThatIsInDevelopment = 2;
 }
 
 /*
@@ -195,6 +195,8 @@ static public class AssignmentPart2
 {
 
     static List<string> listOfPartyNames;
+    static string savePath = "SavedParties";
+    static string currentPartyName;
 
     static public void GameStart()
     {
@@ -206,6 +208,8 @@ static public class AssignmentPart2
         GameContent.RefreshUI();
     }
 
+   
+
     static public List<string> GetListOfPartyNames()
     {
         return listOfPartyNames;
@@ -213,17 +217,97 @@ static public class AssignmentPart2
 
     static public void LoadPartyDropDownChanged(string selectedName)
     {
+        string filename = Path.Combine(savePath, selectedName + ".party");
+        if (!File.Exists(filename)) return;
+
+        GameContent.partyCharacters.Clear();
+        using (StreamReader sr = new StreamReader(filename))
+        {
+            while (!sr.EndOfStream)
+            {
+                string classIDLine = sr.ReadLine();
+                string healthLine = sr.ReadLine();
+                string manaLine = sr.ReadLine();
+                string strengthLine = sr.ReadLine();
+                string agilityLine = sr.ReadLine();
+                string wisdomLine = sr.ReadLine();
+
+                if (wisdomLine == null) break;
+
+                int classID = int.Parse(classIDLine);
+                int health = int.Parse(healthLine);
+                int mana = int.Parse(manaLine);
+                int strength = int.Parse(strengthLine);
+                int agility = int.Parse(agilityLine);
+                int wisdom = int.Parse(wisdomLine);
+
+                PartyCharacter pc = new PartyCharacter(classID, health, mana, strength, agility, wisdom);
+                GameContent.partyCharacters.AddLast(pc);
+            }
+        }
+
+        currentPartyName = selectedName;
         GameContent.RefreshUI();
     }
 
     static public void SavePartyButtonPressed()
     {
+        string nameInput = GameContent.GetPartyNameFromInput();
+        string safeName = MakeSafeFileName(nameInput);
+        string filename = Path.Combine(savePath, safeName + ".party");
+
+        using (StreamWriter sw = new StreamWriter(filename))
+        {
+            foreach (PartyCharacter pc in GameContent.partyCharacters)
+            {
+                sw.WriteLine(pc.classID);
+                sw.WriteLine(pc.health);
+                sw.WriteLine(pc.mana);
+                sw.WriteLine(pc.strength);
+                sw.WriteLine(pc.agility);
+                sw.WriteLine(pc.wisdom);
+            }
+        }
+
+        currentPartyName = safeName;
+        RefreshPartyList();
         GameContent.RefreshUI();
     }
 
     static public void DeletePartyButtonPressed()
     {
+        if (string.IsNullOrEmpty(currentPartyName)) return;
+
+        string filename = Path.Combine(savePath, currentPartyName + ".party");
+        if (File.Exists(filename))
+            File.Delete(filename);
+
+        GameContent.partyCharacters.Clear();
+        currentPartyName = "";
+
+        RefreshPartyList();
         GameContent.RefreshUI();
+    }
+
+    static void RefreshPartyList()
+    {
+        listOfPartyNames = new List<string>();
+
+        string[] files = Directory.GetFiles(savePath, "*.party");
+        foreach (string file in files)
+        {
+            string name = Path.GetFileNameWithoutExtension(file);
+            listOfPartyNames.Add(name);
+        }
+    }
+
+    static string MakeSafeFileName(string name)
+    {
+        foreach (char c in Path.GetInvalidFileNameChars())
+        {
+            name = name.Replace(c.ToString(), "_");
+        }
+        return string.IsNullOrWhiteSpace(name) ? "UnnamedParty" : name;
     }
 
 }
